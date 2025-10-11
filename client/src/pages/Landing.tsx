@@ -283,35 +283,35 @@ export default function Landing() {
             </Card>
 
             {/* P2P Commodity Exchange */}
-            <Card className="shadow-lg bg-gradient-to-br from-tsu-dark-green to-tsu-green text-white border-tsu-green p-8" data-testid="landing-exchange-card">
+            <Card className="shadow-lg bg-gradient-to-br from-tsu-gold to-yellow-400 text-tsu-green border-tsu-gold p-8" data-testid="landing-exchange-card">
               <div className="text-center mb-6">
-                <div className="w-16 h-16 bg-tsu-gold rounded-full flex items-center justify-center mx-auto mb-4">
-                  <ShoppingBag className="h-8 w-8 text-tsu-green" />
+                <div className="w-16 h-16 bg-tsu-green rounded-full flex items-center justify-center mx-auto mb-4">
+                  <ShoppingBag className="h-8 w-8 text-tsu-gold" />
                 </div>
-                <h3 className="text-2xl font-semibold text-tsu-gold" data-testid="exchange-card-title">
+                <h3 className="text-2xl font-semibold text-tsu-green" data-testid="exchange-card-title">
                   P2P Commodity Exchange
                 </h3>
               </div>
-              <p className="text-white/90 mb-6 text-center">
+              <p className="text-tsu-dark-green mb-6 text-center">
                 Buy and sell commodities directly with other users using TSU. Secure escrow protection for every transaction.
               </p>
               <div className="space-y-3 mb-6">
                 <div className="flex items-center gap-3">
-                  <Lock className="h-5 w-5 text-tsu-gold flex-shrink-0" />
-                  <span className="text-white">Escrow-protected transactions</span>
+                  <Lock className="h-5 w-5 text-tsu-green flex-shrink-0" />
+                  <span className="text-tsu-dark-green">Escrow-protected transactions</span>
                 </div>
                 <div className="flex items-center gap-3">
-                  <ShoppingBag className="h-5 w-5 text-tsu-gold flex-shrink-0" />
-                  <span className="text-white">Direct peer-to-peer trading</span>
+                  <ShoppingBag className="h-5 w-5 text-tsu-green flex-shrink-0" />
+                  <span className="text-tsu-dark-green">Direct peer-to-peer trading</span>
                 </div>
                 <div className="flex items-center gap-3">
-                  <CheckCircle className="h-5 w-5 text-tsu-gold flex-shrink-0" />
-                  <span className="text-white">Safe TSU-based payments</span>
+                  <CheckCircle className="h-5 w-5 text-tsu-green flex-shrink-0" />
+                  <span className="text-tsu-dark-green">Safe TSU-based payments</span>
                 </div>
               </div>
               <Button 
                 onClick={() => { setLoginModalMode('register'); setShowLoginModal(true); }}
-                className="w-full bg-tsu-gold hover:bg-yellow-400 text-tsu-green font-semibold py-3"
+                className="w-full bg-tsu-green hover:bg-tsu-dark-green text-white font-semibold py-3"
                 data-testid="button-landing-exchange"
               >
                 Start Trading
