@@ -5,7 +5,7 @@ import ContactModal from "@/components/ContactModal";
 import WhitepaperModal from "@/components/WhitepaperModal";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Shield, Globe, Zap, Users, BarChart3, Clock, Coins, DollarSign, CheckCircle, MessageCircle, TrendingUp, FileText, Download } from "lucide-react";
+import { Shield, Globe, Zap, Users, BarChart3, Clock, Coins, DollarSign, CheckCircle, MessageCircle, TrendingUp, FileText, Download, ShoppingBag, Lock } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { useLocation } from "wouter";
@@ -173,7 +173,7 @@ export default function Landing() {
             </p>
           </div>
           
-          <div className="grid md:grid-cols-3 gap-8">
+          <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-8">
             {/* Commodities Program */}
             <Card className="shadow-lg bg-gradient-to-br from-tsu-green to-tsu-light-green text-white border-tsu-dark-green p-8" data-testid="landing-commodities-program-card">
               <div className="text-center mb-6">
@@ -279,6 +279,42 @@ export default function Landing() {
                 data-testid="button-landing-ico"
               >
                 Join TSU-X ICO
+              </Button>
+            </Card>
+
+            {/* P2P Commodity Exchange */}
+            <Card className="shadow-lg bg-gradient-to-br from-purple-600 to-blue-600 text-white border-purple-700 p-8" data-testid="landing-exchange-card">
+              <div className="text-center mb-6">
+                <div className="w-16 h-16 bg-tsu-gold rounded-full flex items-center justify-center mx-auto mb-4">
+                  <ShoppingBag className="h-8 w-8 text-purple-600" />
+                </div>
+                <h3 className="text-2xl font-semibold text-tsu-gold" data-testid="exchange-card-title">
+                  P2P Commodity Exchange
+                </h3>
+              </div>
+              <p className="text-white/90 mb-6 text-center">
+                Buy and sell commodities directly with other users using TSU. Secure escrow protection for every transaction.
+              </p>
+              <div className="space-y-3 mb-6">
+                <div className="flex items-center gap-3">
+                  <Lock className="h-5 w-5 text-tsu-gold flex-shrink-0" />
+                  <span className="text-white">Escrow-protected transactions</span>
+                </div>
+                <div className="flex items-center gap-3">
+                  <ShoppingBag className="h-5 w-5 text-tsu-gold flex-shrink-0" />
+                  <span className="text-white">Direct peer-to-peer trading</span>
+                </div>
+                <div className="flex items-center gap-3">
+                  <CheckCircle className="h-5 w-5 text-tsu-gold flex-shrink-0" />
+                  <span className="text-white">Safe TSU-based payments</span>
+                </div>
+              </div>
+              <Button 
+                onClick={() => { setLoginModalMode('register'); setShowLoginModal(true); }}
+                className="w-full bg-tsu-gold hover:bg-yellow-400 text-purple-600 font-semibold py-3"
+                data-testid="button-landing-exchange"
+              >
+                Start Trading
               </Button>
             </Card>
           </div>
