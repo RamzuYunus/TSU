@@ -75,7 +75,7 @@ export const coinSupply = pgTable("coin_supply", {
 });
 
 // Transaction types enum
-export const transactionTypeEnum = pgEnum('transaction_type', ['purchase', 'sale', 'transfer', 'creation', 'exchange']);
+export const transactionTypeEnum = pgEnum('transaction_type', ['purchase', 'sale', 'transfer', 'creation', 'exchange', 'escrow_lock', 'escrow_release', 'escrow_refund']);
 
 // Transactions table
 export const transactions = pgTable("transactions", {
@@ -366,7 +366,7 @@ export const kycVerifications = pgTable("kyc_verifications", {
 });
 
 // Notifications system
-export const notificationTypeEnum = pgEnum('notification_type', ['transaction', 'security', 'kyc', 'system', 'payment']);
+export const notificationTypeEnum = pgEnum('notification_type', ['transaction', 'security', 'kyc', 'system', 'payment', 'escrow', 'info']);
 
 export const notifications = pgTable("notifications", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -611,6 +611,98 @@ export const insertProcessedPaymentSchema = createInsertSchema(processedPayments
 
 export type InsertProcessedPayment = z.infer<typeof insertProcessedPaymentSchema>;
 export type ProcessedPayment = typeof processedPayments.$inferSelect;
+
+// ============= COMMODITY EXCHANGE SYSTEM =============
+
+// Commodity listing status enum
+export const listingStatusEnum = pgEnum('listing_status', ['active', 'sold', 'closed', 'suspended']);
+
+// Bid status enum
+export const bidStatusEnum = pgEnum('bid_status', ['pending', 'accepted', 'rejected', 'cancelled']);
+
+// Escrow status enum
+export const escrowStatusEnum = pgEnum('escrow_status', ['locked', 'released', 'refunded', 'disputed']);
+
+// Commodity categories
+export const commodityCategoryEnum = pgEnum('commodity_category', [
+  'agricultural', 'minerals', 'energy', 'metals', 'livestock', 'other'
+]);
+
+// Commodity listings table
+export const commodityListings = pgTable("commodity_listings", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  sellerId: varchar("seller_id").references(() => users.id).notNull(),
+  title: varchar("title").notNull(),
+  description: text("description").notNull(),
+  category: commodityCategoryEnum("category").notNull(),
+  quantity: decimal("quantity", { precision: 18, scale: 4 }).notNull(),
+  unit: varchar("unit").notNull(), // kg, tons, liters, barrels, etc.
+  pricePerUnit: decimal("price_per_unit", { precision: 18, scale: 8 }).notNull(), // Price in TSU
+  location: varchar("location").notNull(),
+  country: countryEnum("country").notNull(),
+  imageUrls: text("image_urls").array(),
+  status: listingStatusEnum("status").default('active'),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Bids table
+export const commodityBids = pgTable("commodity_bids", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  listingId: varchar("listing_id").references(() => commodityListings.id).notNull(),
+  bidderId: varchar("bidder_id").references(() => users.id).notNull(),
+  bidAmount: decimal("bid_amount", { precision: 18, scale: 8 }).notNull(), // Total bid amount in TSU
+  quantity: decimal("quantity", { precision: 18, scale: 4 }).notNull(), // Quantity being bid on
+  pricePerUnit: decimal("price_per_unit", { precision: 18, scale: 8 }).notNull(), // Bid price per unit in TSU
+  message: text("message"), // Optional message to seller
+  status: bidStatusEnum("status").default('pending'),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Escrow transactions table
+export const escrowTransactions = pgTable("escrow_transactions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  listingId: varchar("listing_id").references(() => commodityListings.id).notNull(),
+  bidId: varchar("bid_id").references(() => commodityBids.id).notNull(),
+  buyerId: varchar("buyer_id").references(() => users.id).notNull(),
+  sellerId: varchar("seller_id").references(() => users.id).notNull(),
+  amount: decimal("amount", { precision: 18, scale: 8 }).notNull(), // Amount held in escrow (TSU)
+  status: escrowStatusEnum("status").default('locked'),
+  escrowDate: timestamp("escrow_date").defaultNow(),
+  releaseDate: timestamp("release_date"),
+  disputeReason: text("dispute_reason"),
+  resolvedBy: varchar("resolved_by").references(() => users.id), // Admin who resolved dispute
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Insert schemas for commodity exchange
+export const insertCommodityListingSchema = createInsertSchema(commodityListings).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertCommodityBidSchema = createInsertSchema(commodityBids).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertEscrowTransactionSchema = createInsertSchema(escrowTransactions).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+// Types for commodity exchange
+export type InsertCommodityListing = z.infer<typeof insertCommodityListingSchema>;
+export type CommodityListing = typeof commodityListings.$inferSelect;
+export type InsertCommodityBid = z.infer<typeof insertCommodityBidSchema>;
+export type CommodityBid = typeof commodityBids.$inferSelect;
+export type InsertEscrowTransaction = z.infer<typeof insertEscrowTransactionSchema>;
+export type EscrowTransaction = typeof escrowTransactions.$inferSelect;
 
 // Country options for forms
 export const COUNTRY_OPTIONS = [

@@ -17,6 +17,9 @@ import {
   securityLogs,
   loginAttempts,
   processedPayments,
+  commodityListings,
+  commodityBids,
+  escrowTransactions,
   type User,
   type UpsertUser,
   type InsertTransaction,
@@ -53,9 +56,15 @@ import {
   type LoginAttempt,
   type InsertProcessedPayment,
   type ProcessedPayment,
+  type InsertCommodityListing,
+  type CommodityListing,
+  type InsertCommodityBid,
+  type CommodityBid,
+  type InsertEscrowTransaction,
+  type EscrowTransaction,
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, desc, and, inArray } from "drizzle-orm";
+import { eq, desc, and, or, inArray } from "drizzle-orm";
 
 export interface IStorage {
   // User operations - mandatory for Replit Auth
@@ -154,6 +163,24 @@ export interface IStorage {
   // Payment verification for replay protection
   getProcessedPayment(paymentReference: string): Promise<ProcessedPayment | undefined>;
   recordProcessedPayment(payment: InsertProcessedPayment): Promise<ProcessedPayment>;
+  
+  // Commodity Exchange operations
+  createCommodityListing(listing: InsertCommodityListing): Promise<CommodityListing>;
+  getCommodityListing(id: string): Promise<CommodityListing | undefined>;
+  getAllCommodityListings(status?: string): Promise<CommodityListing[]>;
+  getUserCommodityListings(userId: string): Promise<CommodityListing[]>;
+  updateCommodityListingStatus(id: string, status: string): Promise<void>;
+  
+  createCommodityBid(bid: InsertCommodityBid): Promise<CommodityBid>;
+  getCommodityBid(id: string): Promise<CommodityBid | undefined>;
+  getListingBids(listingId: string): Promise<CommodityBid[]>;
+  getUserBids(userId: string): Promise<CommodityBid[]>;
+  updateBidStatus(bidId: string, status: string): Promise<void>;
+  
+  createEscrowTransaction(escrow: InsertEscrowTransaction): Promise<EscrowTransaction>;
+  getEscrowTransaction(id: string): Promise<EscrowTransaction | undefined>;
+  getUserEscrowTransactions(userId: string): Promise<EscrowTransaction[]>;
+  updateEscrowStatus(escrowId: string, status: string, releaseDate?: Date, resolvedBy?: string): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -704,6 +731,132 @@ export class DatabaseStorage implements IStorage {
       .values(payment)
       .returning();
     return newPayment;
+  }
+
+  // Commodity Exchange operations
+  async createCommodityListing(listing: InsertCommodityListing): Promise<CommodityListing> {
+    const [newListing] = await db
+      .insert(commodityListings)
+      .values(listing)
+      .returning();
+    return newListing;
+  }
+
+  async getCommodityListing(id: string): Promise<CommodityListing | undefined> {
+    const [listing] = await db
+      .select()
+      .from(commodityListings)
+      .where(eq(commodityListings.id, id));
+    return listing;
+  }
+
+  async getAllCommodityListings(status?: string): Promise<CommodityListing[]> {
+    if (status) {
+      return await db
+        .select()
+        .from(commodityListings)
+        .where(eq(commodityListings.status, status as any))
+        .orderBy(desc(commodityListings.createdAt));
+    }
+    return await db
+      .select()
+      .from(commodityListings)
+      .orderBy(desc(commodityListings.createdAt));
+  }
+
+  async getUserCommodityListings(userId: string): Promise<CommodityListing[]> {
+    return await db
+      .select()
+      .from(commodityListings)
+      .where(eq(commodityListings.sellerId, userId))
+      .orderBy(desc(commodityListings.createdAt));
+  }
+
+  async updateCommodityListingStatus(id: string, status: string): Promise<void> {
+    await db
+      .update(commodityListings)
+      .set({ status: status as any, updatedAt: new Date() })
+      .where(eq(commodityListings.id, id));
+  }
+
+  async createCommodityBid(bid: InsertCommodityBid): Promise<CommodityBid> {
+    const [newBid] = await db
+      .insert(commodityBids)
+      .values(bid)
+      .returning();
+    return newBid;
+  }
+
+  async getCommodityBid(id: string): Promise<CommodityBid | undefined> {
+    const [bid] = await db
+      .select()
+      .from(commodityBids)
+      .where(eq(commodityBids.id, id));
+    return bid;
+  }
+
+  async getListingBids(listingId: string): Promise<CommodityBid[]> {
+    return await db
+      .select()
+      .from(commodityBids)
+      .where(eq(commodityBids.listingId, listingId))
+      .orderBy(desc(commodityBids.createdAt));
+  }
+
+  async getUserBids(userId: string): Promise<CommodityBid[]> {
+    return await db
+      .select()
+      .from(commodityBids)
+      .where(eq(commodityBids.bidderId, userId))
+      .orderBy(desc(commodityBids.createdAt));
+  }
+
+  async updateBidStatus(bidId: string, status: string): Promise<void> {
+    await db
+      .update(commodityBids)
+      .set({ status: status as any, updatedAt: new Date() })
+      .where(eq(commodityBids.id, bidId));
+  }
+
+  async createEscrowTransaction(escrow: InsertEscrowTransaction): Promise<EscrowTransaction> {
+    const [newEscrow] = await db
+      .insert(escrowTransactions)
+      .values(escrow)
+      .returning();
+    return newEscrow;
+  }
+
+  async getEscrowTransaction(id: string): Promise<EscrowTransaction | undefined> {
+    const [escrow] = await db
+      .select()
+      .from(escrowTransactions)
+      .where(eq(escrowTransactions.id, id));
+    return escrow;
+  }
+
+  async getUserEscrowTransactions(userId: string): Promise<EscrowTransaction[]> {
+    return await db
+      .select()
+      .from(escrowTransactions)
+      .where(
+        or(
+          eq(escrowTransactions.buyerId, userId),
+          eq(escrowTransactions.sellerId, userId)
+        )
+      )
+      .orderBy(desc(escrowTransactions.createdAt));
+  }
+
+  async updateEscrowStatus(escrowId: string, status: string, releaseDate?: Date, resolvedBy?: string): Promise<void> {
+    await db
+      .update(escrowTransactions)
+      .set({
+        status: status as any,
+        releaseDate,
+        resolvedBy,
+        updatedAt: new Date()
+      })
+      .where(eq(escrowTransactions.id, escrowId));
   }
 }
 

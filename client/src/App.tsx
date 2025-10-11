@@ -12,6 +12,7 @@ import Home from "@/pages/Home";
 import AdminDashboard from "@/pages/AdminDashboard";
 import Commodities from "@/pages/Commodities";
 import Currency from "@/pages/Currency";
+import CommodityExchange from "@/pages/CommodityExchange";
 import PrivacyPolicy from "@/pages/PrivacyPolicy";
 import TermsOfService from "@/pages/TermsOfService";
 import MonthlyAuditReports from "@/pages/MonthlyAuditReports";
@@ -41,6 +42,7 @@ function Router() {
       <Route path="/ico" component={ICO} />
       <Route path="/commodities" component={Commodities} />
       <Route path="/currency" component={Currency} />
+      <Route path="/exchange" component={CommodityExchange} />
       <Route path="/privacy-policy" component={PrivacyPolicy} />
       <Route path="/terms-of-service" component={TermsOfService} />
       <Route path="/monthly-audit-reports" component={MonthlyAuditReports} />

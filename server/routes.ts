@@ -2,7 +2,9 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth, isAuthenticated } from "./replitAuth";
-import { insertTransactionSchema, insertCoinSupplySchema, insertContentSchema, insertPaymentTransactionSchema, insertCommodityRegistrationSchema, insertCurrencyRegistrationSchema, insertContactMessageSchema } from "@shared/schema";
+import { insertTransactionSchema, insertCoinSupplySchema, insertContentSchema, insertPaymentTransactionSchema, insertCommodityRegistrationSchema, insertCurrencyRegistrationSchema, insertContactMessageSchema, escrowTransactions } from "@shared/schema";
+import { db } from "./db";
+import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { createPaypalOrder, capturePaypalOrder, loadPaypalDefault } from "./paypal";
 import { emailService } from "./emailService";
@@ -16,6 +18,7 @@ import path from "path";
 import fs from "fs";
 import nodemailer from "nodemailer";
 import sgMail from "@sendgrid/mail";
+import Decimal from "decimal.js";
 
 // Configure multer for image uploads
 const upload = multer({
@@ -2167,6 +2170,416 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error fetching user emails:", error);
       res.status(500).json({ message: "Failed to fetch user emails" });
+    }
+  });
+
+  // ============= COMMODITY EXCHANGE ROUTES =============
+  
+  // Create a new commodity listing
+  app.post('/api/exchange/listings', isAuthenticated, async (req: any, res) => {
+    try {
+      const listing = await storage.createCommodityListing({
+        ...req.body,
+        sellerId: req.user.id,
+      });
+      res.json(listing);
+    } catch (error) {
+      console.error("Error creating listing:", error);
+      res.status(500).json({ message: "Failed to create listing" });
+    }
+  });
+
+  // Get all commodity listings
+  app.get('/api/exchange/listings', async (req, res) => {
+    try {
+      const status = req.query.status as string | undefined;
+      const listings = await storage.getAllCommodityListings(status);
+      res.json(listings);
+    } catch (error) {
+      console.error("Error fetching listings:", error);
+      res.status(500).json({ message: "Failed to fetch listings" });
+    }
+  });
+
+  // Get user's commodity listings
+  app.get('/api/exchange/listings/my-listings', isAuthenticated, async (req: any, res) => {
+    try {
+      const listings = await storage.getUserCommodityListings(req.user.id);
+      res.json(listings);
+    } catch (error) {
+      console.error("Error fetching user listings:", error);
+      res.status(500).json({ message: "Failed to fetch user listings" });
+    }
+  });
+
+  // Get listing by ID
+  app.get('/api/exchange/listings/:id', async (req, res) => {
+    try {
+      const listing = await storage.getCommodityListing(req.params.id);
+      if (!listing) {
+        return res.status(404).json({ message: "Listing not found" });
+      }
+      res.json(listing);
+    } catch (error) {
+      console.error("Error fetching listing:", error);
+      res.status(500).json({ message: "Failed to fetch listing" });
+    }
+  });
+
+  // Create a bid on a listing
+  app.post('/api/exchange/bids', isAuthenticated, async (req: any, res) => {
+    try {
+      const { listingId, quantity, pricePerUnit, message } = req.body;
+      
+      // Verify listing exists and is active
+      const listing = await storage.getCommodityListing(listingId);
+      if (!listing) {
+        return res.status(404).json({ message: "Listing not found" });
+      }
+      if (listing.status !== 'active') {
+        return res.status(400).json({ message: "Listing is not active" });
+      }
+      
+      // Calculate bid amount using precise decimal math
+      const bidAmount = new Decimal(quantity).times(new Decimal(pricePerUnit)).toString();
+      
+      // Verify user has sufficient balance
+      const user = await storage.getUser(req.user.id);
+      if (!user || !user.tsuBalance || new Decimal(user.tsuBalance).lessThan(new Decimal(bidAmount))) {
+        return res.status(400).json({ message: "Insufficient TSU balance" });
+      }
+      
+      const bid = await storage.createCommodityBid({
+        listingId,
+        bidderId: req.user.id,
+        bidAmount,
+        quantity,
+        pricePerUnit,
+        message,
+        status: 'pending',
+      });
+      
+      // Create notification for seller
+      await storage.createNotification({
+        userId: listing.sellerId,
+        title: 'New Bid Received',
+        message: `You received a bid of ${bidAmount} TSU for ${quantity} ${listing.unit} of ${listing.title}`,
+        type: 'info',
+        isRead: false,
+      });
+      
+      res.json(bid);
+    } catch (error) {
+      console.error("Error creating bid:", error);
+      res.status(500).json({ message: "Failed to create bid" });
+    }
+  });
+
+  // Get bids for a listing
+  app.get('/api/exchange/listings/:listingId/bids', isAuthenticated, async (req: any, res) => {
+    try {
+      const bids = await storage.getListingBids(req.params.listingId);
+      res.json(bids);
+    } catch (error) {
+      console.error("Error fetching bids:", error);
+      res.status(500).json({ message: "Failed to fetch bids" });
+    }
+  });
+
+  // Get user's bids
+  app.get('/api/exchange/bids/my-bids', isAuthenticated, async (req: any, res) => {
+    try {
+      const bids = await storage.getUserBids(req.user.id);
+      res.json(bids);
+    } catch (error) {
+      console.error("Error fetching user bids:", error);
+      res.status(500).json({ message: "Failed to fetch user bids" });
+    }
+  });
+
+  // Accept a bid (creates escrow and locks TSU)
+  app.post('/api/exchange/bids/:bidId/accept', isAuthenticated, async (req: any, res) => {
+    try {
+      const bid = await storage.getCommodityBid(req.params.bidId);
+      if (!bid) {
+        return res.status(404).json({ message: "Bid not found" });
+      }
+      
+      const listing = await storage.getCommodityListing(bid.listingId);
+      if (!listing) {
+        return res.status(404).json({ message: "Listing not found" });
+      }
+      
+      // Verify the authenticated user is the seller
+      if (listing.sellerId !== req.user.id) {
+        return res.status(403).json({ message: "Only the seller can accept bids" });
+      }
+      
+      if (bid.status !== 'pending') {
+        return res.status(400).json({ message: "Bid is not pending" });
+      }
+      
+      // Verify buyer has sufficient balance
+      const buyer = await storage.getUser(bid.bidderId);
+      if (!buyer || !buyer.tsuBalance || new Decimal(buyer.tsuBalance).lessThan(new Decimal(bid.bidAmount))) {
+        return res.status(400).json({ message: "Buyer has insufficient TSU balance" });
+      }
+      
+      // Deduct TSU from buyer and put in escrow using precise decimal math
+      const newBuyerBalance = new Decimal(buyer.tsuBalance!).minus(new Decimal(bid.bidAmount)).toString();
+      await storage.updateUserBalance(bid.bidderId, newBuyerBalance);
+      
+      // Create escrow transaction
+      const escrow = await storage.createEscrowTransaction({
+        listingId: bid.listingId,
+        bidId: bid.id,
+        buyerId: bid.bidderId,
+        sellerId: listing.sellerId,
+        amount: bid.bidAmount,
+        status: 'locked',
+      });
+      
+      // Update bid status
+      await storage.updateBidStatus(bid.id, 'accepted');
+      
+      // Update listing status to sold
+      await storage.updateCommodityListingStatus(listing.id, 'sold');
+      
+      // Create transaction records
+      await storage.createTransaction({
+        userId: bid.bidderId,
+        type: 'escrow_lock',
+        amount: bid.bidAmount,
+        status: 'completed',
+        description: `Escrow locked for ${listing.title}`,
+      });
+      
+      // Notify buyer
+      await storage.createNotification({
+        userId: bid.bidderId,
+        title: 'Bid Accepted',
+        message: `Your bid for ${listing.title} was accepted. ${bid.bidAmount} TSU is now in escrow.`,
+        type: 'escrow',
+        isRead: false,
+      });
+      
+      res.json({ escrow, bid });
+    } catch (error) {
+      console.error("Error accepting bid:", error);
+      res.status(500).json({ message: "Failed to accept bid" });
+    }
+  });
+
+  // Reject a bid
+  app.post('/api/exchange/bids/:bidId/reject', isAuthenticated, async (req: any, res) => {
+    try {
+      const bid = await storage.getCommodityBid(req.params.bidId);
+      if (!bid) {
+        return res.status(404).json({ message: "Bid not found" });
+      }
+      
+      const listing = await storage.getCommodityListing(bid.listingId);
+      if (!listing || listing.sellerId !== req.user.id) {
+        return res.status(403).json({ message: "Only the seller can reject bids" });
+      }
+      
+      await storage.updateBidStatus(bid.id, 'rejected');
+      
+      // Notify buyer
+      await storage.createNotification({
+        userId: bid.bidderId,
+        title: 'Bid Rejected',
+        message: `Your bid for ${listing.title} was rejected.`,
+        type: 'info',
+        isRead: false,
+      });
+      
+      res.json({ message: "Bid rejected" });
+    } catch (error) {
+      console.error("Error rejecting bid:", error);
+      res.status(500).json({ message: "Failed to reject bid" });
+    }
+  });
+
+  // Release escrow (seller confirms delivery)
+  app.post('/api/exchange/escrow/:escrowId/release', isAuthenticated, async (req: any, res) => {
+    try {
+      const escrow = await storage.getEscrowTransaction(req.params.escrowId);
+      if (!escrow) {
+        return res.status(404).json({ message: "Escrow not found" });
+      }
+      
+      // Verify the authenticated user is the seller or an admin
+      const isAdmin = req.user.role === 'admin' || req.user.role === 'super_admin';
+      if (escrow.sellerId !== req.user.id && !isAdmin) {
+        return res.status(403).json({ message: "Only the seller or admin can release escrow" });
+      }
+      
+      if (escrow.status !== 'locked') {
+        return res.status(400).json({ message: "Escrow is not locked" });
+      }
+      
+      // Transfer TSU to seller using precise decimal math
+      const seller = await storage.getUser(escrow.sellerId);
+      if (!seller || !seller.tsuBalance) {
+        return res.status(404).json({ message: "Seller not found" });
+      }
+      
+      const newSellerBalance = new Decimal(seller.tsuBalance!).plus(new Decimal(escrow.amount)).toString();
+      await storage.updateUserBalance(escrow.sellerId, newSellerBalance);
+      
+      // Update escrow status
+      await storage.updateEscrowStatus(escrow.id, 'released', new Date(), isAdmin ? req.user.id : undefined);
+      
+      // Create transaction records
+      await storage.createTransaction({
+        userId: escrow.sellerId,
+        type: 'escrow_release',
+        amount: escrow.amount,
+        status: 'completed',
+        description: 'Escrow released - payment received',
+      });
+      
+      // Notify both parties
+      await storage.createNotification({
+        userId: escrow.buyerId,
+        title: 'Transaction Complete',
+        message: `Escrow has been released. Transaction completed.`,
+        type: 'escrow',
+        isRead: false,
+      });
+      
+      await storage.createNotification({
+        userId: escrow.sellerId,
+        title: 'Payment Received',
+        message: `You received ${escrow.amount} TSU from escrow.`,
+        type: 'escrow',
+        isRead: false,
+      });
+      
+      res.json({ message: "Escrow released successfully" });
+    } catch (error) {
+      console.error("Error releasing escrow:", error);
+      res.status(500).json({ message: "Failed to release escrow" });
+    }
+  });
+
+  // Refund escrow (admin only or buyer request)
+  app.post('/api/exchange/escrow/:escrowId/refund', isAuthenticated, async (req: any, res) => {
+    try {
+      const escrow = await storage.getEscrowTransaction(req.params.escrowId);
+      if (!escrow) {
+        return res.status(404).json({ message: "Escrow not found" });
+      }
+      
+      const isAdmin = req.user.role === 'admin' || req.user.role === 'super_admin';
+      if (!isAdmin) {
+        return res.status(403).json({ message: "Only admin can refund escrow" });
+      }
+      
+      if (escrow.status !== 'locked' && escrow.status !== 'disputed') {
+        return res.status(400).json({ message: "Escrow cannot be refunded" });
+      }
+      
+      // Refund TSU to buyer using precise decimal math
+      const buyer = await storage.getUser(escrow.buyerId);
+      if (!buyer || !buyer.tsuBalance) {
+        return res.status(404).json({ message: "Buyer not found" });
+      }
+      
+      const newBuyerBalance = new Decimal(buyer.tsuBalance!).plus(new Decimal(escrow.amount)).toString();
+      await storage.updateUserBalance(escrow.buyerId, newBuyerBalance);
+      
+      // Update escrow status
+      await storage.updateEscrowStatus(escrow.id, 'refunded', new Date(), req.user.id);
+      
+      // Create transaction record
+      await storage.createTransaction({
+        userId: escrow.buyerId,
+        type: 'escrow_refund',
+        amount: escrow.amount,
+        status: 'completed',
+        description: 'Escrow refunded',
+      });
+      
+      // Notify both parties
+      await storage.createNotification({
+        userId: escrow.buyerId,
+        title: 'Escrow Refunded',
+        message: `${escrow.amount} TSU has been refunded to your wallet.`,
+        type: 'info',
+        isRead: false,
+      });
+      
+      await storage.createNotification({
+        userId: escrow.sellerId,
+        title: 'Escrow Refunded',
+        message: `Escrow has been refunded to the buyer.`,
+        type: 'info',
+        isRead: false,
+      });
+      
+      res.json({ message: "Escrow refunded successfully" });
+    } catch (error) {
+      console.error("Error refunding escrow:", error);
+      res.status(500).json({ message: "Failed to refund escrow" });
+    }
+  });
+
+  // Dispute escrow
+  app.post('/api/exchange/escrow/:escrowId/dispute', isAuthenticated, async (req: any, res) => {
+    try {
+      const { reason } = req.body;
+      const escrow = await storage.getEscrowTransaction(req.params.escrowId);
+      
+      if (!escrow) {
+        return res.status(404).json({ message: "Escrow not found" });
+      }
+      
+      // Only buyer or seller can dispute
+      if (escrow.buyerId !== req.user.id && escrow.sellerId !== req.user.id) {
+        return res.status(403).json({ message: "Only buyer or seller can dispute" });
+      }
+      
+      if (escrow.status !== 'locked') {
+        return res.status(400).json({ message: "Can only dispute locked escrow" });
+      }
+      
+      // Update escrow to disputed
+      await storage.updateEscrowStatus(escrow.id, 'disputed');
+      
+      // Store dispute reason in escrow
+      await db.update(escrowTransactions)
+        .set({ disputeReason: reason })
+        .where(eq(escrowTransactions.id, escrow.id));
+      
+      // Notify admin
+      const admins = await storage.getUsersByRole('admin');
+      for (const admin of admins) {
+        await storage.createNotification({
+          userId: admin.id,
+          title: 'Escrow Dispute',
+          message: `Escrow dispute raised. Reason: ${reason}`,
+          type: 'escrow',
+          isRead: false,
+        });
+      }
+      
+      res.json({ message: "Dispute raised. Admin will review." });
+    } catch (error) {
+      console.error("Error disputing escrow:", error);
+      res.status(500).json({ message: "Failed to dispute escrow" });
+    }
+  });
+
+  // Get user's escrow transactions
+  app.get('/api/exchange/escrow/my-escrows', isAuthenticated, async (req: any, res) => {
+    try {
+      const escrows = await storage.getUserEscrowTransactions(req.user.id);
+      res.json(escrows);
+    } catch (error) {
+      console.error("Error fetching escrows:", error);
+      res.status(500).json({ message: "Failed to fetch escrows" });
     }
   });
 

@@ -28,6 +28,7 @@ The application includes full **Polygon mainnet** integration for the TSU-X ICO 
 - **Transaction Processing**: Support for various transaction types including purchases, sales, transfers, and exchanges
 - **ICO Platform**: Complete TSU-X token Initial Coin Offering with Polygon mainnet integration
 - **Crypto Payments**: MetaMask and WalletConnect support for USDC/USDT to TSU-X token purchases
+- **P2P Commodity Exchange**: Peer-to-peer marketplace for buying/selling commodities with TSU escrow protection
 - **Admin Dashboard**: Administrative interface for managing users, creating coin supplies, and content management
 - **Content Management**: Dynamic content editing system for landing page customization
 - **Role-Based Access**: Three-tier permission system (user/admin/super_admin)
@@ -35,9 +36,42 @@ The application includes full **Polygon mainnet** integration for the TSU-X ICO 
 ## Data Models
 The core entities include:
 - **Users**: Profile information, TSU balance, and role assignments
-- **Transactions**: Complete transaction history with type categorization
+- **Transactions**: Complete transaction history with type categorization (including escrow operations)
 - **Coin Supply**: Tracking of total and circulating supply with reserve backing details
 - **Content**: Dynamic content management for public-facing pages
+- **Commodity Listings**: Seller posts commodity offerings with price, quantity, and location
+- **Commodity Bids**: Buyers place bids on listings with optional messages
+- **Escrow Transactions**: TSU held in escrow linking buyer and seller wallets with status tracking (locked/released/refunded/disputed)
+
+## P2P Commodity Exchange System
+The platform features a complete peer-to-peer commodity trading system with built-in escrow protection:
+
+### How It Works
+1. **Listing**: Sellers create commodity listings with details (title, category, quantity, price per unit in TSU, location)
+2. **Bidding**: Buyers browse listings and place bids, specifying quantity and price
+3. **Acceptance**: Seller accepts a bid, which automatically:
+   - Deducts TSU from buyer's wallet
+   - Locks funds in escrow
+   - Updates listing status to "sold"
+4. **Completion**: After delivery confirmation:
+   - Seller releases escrow to receive payment
+   - Or buyer can dispute if issues arise
+5. **Dispute Resolution**: Admin can refund or release disputed escrows
+
+### Escrow Protection
+- **Locked Status**: TSU safely held until transaction completes
+- **Released Status**: Funds transferred to seller upon successful delivery
+- **Refunded Status**: Funds returned to buyer if transaction cancelled
+- **Disputed Status**: Admin intervention required for resolution
+
+### Transaction Types
+- `escrow_lock`: TSU moved from buyer to escrow
+- `escrow_release`: TSU transferred from escrow to seller
+- `escrow_refund`: TSU returned from escrow to buyer
+
+### Notification Types
+- `escrow`: Notifications about bid acceptance, escrow release, disputes
+- `info`: General information messages
 
 # External Dependencies
 

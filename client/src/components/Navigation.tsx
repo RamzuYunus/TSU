@@ -130,6 +130,15 @@ export default function Navigation() {
                   {t("nav.welcome", { name: user?.firstName || user?.email?.split('@')[0] })}
                 </span>
                 
+                <Button
+                  variant="ghost"
+                  onClick={() => handleNavigation('/exchange')}
+                  className="text-gray-300 hover:text-tsu-gold px-3 py-2 rounded-md text-sm font-medium transition-colors"
+                  data-testid="button-exchange"
+                >
+                  Exchange
+                </Button>
+
                 {(user?.role === 'admin' || user?.role === 'super_admin') && (
                   <Button
                     variant="ghost"
