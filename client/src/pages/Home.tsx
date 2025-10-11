@@ -11,7 +11,7 @@ import ExchangeRateWidget from "@/components/ExchangeRateWidget";
 import Footer from "@/components/Footer";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Coins, TrendingUp, ArrowUpDown, Plus, Minus, Send, QrCode, ArrowUp, ArrowDown, DollarSign, CheckCircle, Bell, Shield } from "lucide-react";
+import { Coins, TrendingUp, ArrowUpDown, Plus, Minus, Send, QrCode, ArrowUp, ArrowDown, DollarSign, CheckCircle, Bell, Shield, ShoppingBag, Lock } from "lucide-react";
 import { isUnauthorizedError } from "@/lib/authUtils";
 import { useState } from "react";
 
@@ -172,7 +172,7 @@ export default function Home() {
               <CardTitle className="text-xl font-semibold text-tsu-green">Quick Actions</CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
                 <Button 
                   onClick={() => setShowBuyModal(true)}
                   className="flex flex-col items-center p-6 h-auto bg-tsu-green hover:bg-tsu-light-green text-white"
@@ -207,6 +207,15 @@ export default function Home() {
                 >
                   <QrCode className="h-6 w-6 mb-2" />
                   <span>Receive</span>
+                </Button>
+                <Button 
+                  variant="outline"
+                  className="flex flex-col items-center p-6 h-auto text-purple-600 border-purple-600 hover:bg-purple-600 hover:text-white"
+                  onClick={() => window.location.href = '/exchange'}
+                  data-testid="button-exchange-quick"
+                >
+                  <ShoppingBag className="h-6 w-6 mb-2" />
+                  <span>Exchange</span>
                 </Button>
               </div>
             </CardContent>
@@ -254,6 +263,50 @@ export default function Home() {
             </CardContent>
           </Card>
 
+          {/* Commodity Exchange Section */}
+          <Card className="shadow-lg mb-8 bg-gradient-to-r from-purple-50 to-green-50 border-purple-200" data-testid="commodity-exchange-section">
+            <CardHeader>
+              <CardTitle className="text-xl font-semibold text-tsu-green flex items-center gap-2">
+                <ShoppingBag className="h-6 w-6 text-tsu-gold" />
+                P2P Commodity Exchange
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="grid md:grid-cols-2 gap-6 items-center">
+                <div>
+                  <p className="text-gray-700 mb-4">
+                    Buy and sell commodities directly with other users using TSU. Our secure escrow system protects both buyers and sellers throughout every transaction.
+                  </p>
+                  <div className="space-y-2 text-sm text-gray-600 mb-4">
+                    <div className="flex items-center gap-2">
+                      <Lock className="h-3 w-3 text-green-500" />
+                      <span>Secure escrow protection - TSU locked until delivery confirmed</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <ShoppingBag className="h-3 w-3 text-blue-500" />
+                      <span>Direct P2P trading - No intermediaries, lower costs</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <CheckCircle className="h-3 w-3 text-purple-500" />
+                      <span>Transparent pricing - See real market rates from sellers</span>
+                    </div>
+                  </div>
+                </div>
+                <div className="text-center space-y-4">
+                  <Button 
+                    onClick={() => window.location.href = '/exchange'}
+                    className="bg-purple-600 hover:bg-purple-700 text-white px-6 py-3 w-full md:w-auto"
+                    data-testid="button-go-to-exchange"
+                  >
+                    Go to Exchange
+                  </Button>
+                  <p className="text-xs text-gray-500">
+                    List your commodities or browse available offerings
+                  </p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
 
           {/* New Features Row */}
           <div className="grid lg:grid-cols-3 gap-6 mb-8">
