@@ -53,7 +53,7 @@ export default function CommodityExchange() {
         <div className="mb-8">
           <Button 
             variant="ghost" 
-            onClick={() => setLocation(user ? '/home' : '/')}
+            onClick={() => setLocation('/')}
             className="mb-4 text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white"
             data-testid="button-back-to-home"
           >
