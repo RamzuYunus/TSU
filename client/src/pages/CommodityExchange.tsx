@@ -12,13 +12,15 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Package, ShoppingCart, Lock, DollarSign, MapPin, Calendar, User } from "lucide-react";
+import { Package, ShoppingCart, Lock, DollarSign, MapPin, Calendar, User, ArrowLeft } from "lucide-react";
+import { useLocation } from "wouter";
 import type { CommodityListing, CommodityBid, EscrowTransaction } from "@shared/schema";
 import Decimal from "decimal.js";
 
 export default function CommodityExchange() {
   const { user } = useAuth();
   const { toast } = useToast();
+  const [, setLocation] = useLocation();
   const [activeTab, setActiveTab] = useState("marketplace");
 
   // Fetch all active listings
@@ -49,6 +51,15 @@ export default function CommodityExchange() {
     <div className="min-h-screen bg-gradient-to-br from-green-50 to-blue-50 dark:from-gray-900 dark:to-gray-800 p-4 sm:p-8">
       <div className="max-w-7xl mx-auto">
         <div className="mb-8">
+          <Button 
+            variant="ghost" 
+            onClick={() => setLocation(user ? '/home' : '/')}
+            className="mb-4 text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white"
+            data-testid="button-back-to-home"
+          >
+            <ArrowLeft className="w-4 h-4 mr-2" />
+            Back to {user ? 'Home' : 'Main Page'}
+          </Button>
           <h1 className="text-4xl font-bold text-gray-900 dark:text-white mb-2" data-testid="heading-commodity-exchange">
             Commodity Exchange
           </h1>

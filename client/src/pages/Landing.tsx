@@ -283,10 +283,10 @@ export default function Landing() {
             </Card>
 
             {/* P2P Commodity Exchange */}
-            <Card className="shadow-lg bg-gradient-to-br from-purple-600 to-blue-600 text-white border-purple-700 p-8" data-testid="landing-exchange-card">
+            <Card className="shadow-lg bg-gradient-to-br from-tsu-light-green to-green-400 text-white border-tsu-green p-8" data-testid="landing-exchange-card">
               <div className="text-center mb-6">
                 <div className="w-16 h-16 bg-tsu-gold rounded-full flex items-center justify-center mx-auto mb-4">
-                  <ShoppingBag className="h-8 w-8 text-purple-600" />
+                  <ShoppingBag className="h-8 w-8 text-tsu-green" />
                 </div>
                 <h3 className="text-2xl font-semibold text-tsu-gold" data-testid="exchange-card-title">
                   P2P Commodity Exchange
@@ -311,7 +311,7 @@ export default function Landing() {
               </div>
               <Button 
                 onClick={() => { setLoginModalMode('register'); setShowLoginModal(true); }}
-                className="w-full bg-tsu-gold hover:bg-yellow-400 text-purple-600 font-semibold py-3"
+                className="w-full bg-tsu-gold hover:bg-yellow-400 text-tsu-green font-semibold py-3"
                 data-testid="button-landing-exchange"
               >
                 Start Trading
