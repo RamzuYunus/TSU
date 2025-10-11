@@ -175,7 +175,7 @@ export default function Landing() {
           
           <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-8">
             {/* Commodities Program */}
-            <Card className="shadow-lg bg-gradient-to-br from-tsu-green to-tsu-light-green text-white border-tsu-dark-green p-8" data-testid="landing-commodities-program-card">
+            <Card className="shadow-lg bg-gradient-to-br from-tsu-dark-green to-tsu-green text-white border-tsu-green p-8" data-testid="landing-commodities-program-card">
               <div className="text-center mb-6">
                 <div className="w-16 h-16 bg-tsu-gold rounded-full flex items-center justify-center mx-auto mb-4">
                   <Coins className="h-8 w-8 text-tsu-green" />
@@ -283,7 +283,7 @@ export default function Landing() {
             </Card>
 
             {/* P2P Commodity Exchange */}
-            <Card className="shadow-lg bg-gradient-to-br from-tsu-light-green to-green-400 text-white border-tsu-green p-8" data-testid="landing-exchange-card">
+            <Card className="shadow-lg bg-gradient-to-br from-tsu-dark-green to-tsu-green text-white border-tsu-green p-8" data-testid="landing-exchange-card">
               <div className="text-center mb-6">
                 <div className="w-16 h-16 bg-tsu-gold rounded-full flex items-center justify-center mx-auto mb-4">
                   <ShoppingBag className="h-8 w-8 text-tsu-green" />
